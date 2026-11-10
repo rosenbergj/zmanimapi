@@ -244,13 +244,38 @@ def error_response(message, status=400):
 
 def lambda_handler(event, context):
     # Syntax: https://github.com/donnieprakoso/boilerplate-aws-lambda-proxy-python3/blob/master/main.py
-    query = event['queryStringParameters']
-    chagdays = None
-    if "chagdays" in query:
-        chagdays = int(query['chagdays'])
+    # API Gateway sends null, not {}, when there are no query parameters
+    query = event.get('queryStringParameters') or {}
+
+    for name in ('lat', 'lon', 'chagdays'):
+        if name not in query:
+            return error_response("missing required parameter: {}".format(name))
+
+    # The range checks are written so that NaN fails them too
+    try:
+        lat = float(query['lat'])
+    except ValueError:
+        lat = None
+    if lat is None or not (-90 <= lat <= 90):
+        return error_response("lat must be a number between -90 and 90")
+    try:
+        lon = float(query['lon'])
+    except ValueError:
+        lon = None
+    if lon is None or not (-180 <= lon <= 180):
+        return error_response("lon must be a number between -180 and 180")
+
+    if query['chagdays'] not in ('1', '2'):
+        return error_response("chagdays must be 1 or 2")
+    chagdays = int(query['chagdays'])
+
     offset = None
     if "offset" in query:
-        offset = int(query['offset'])
+        try:
+            offset = int(query['offset'])
+        except ValueError:
+            return error_response("offset must be an integer number of minutes")
+
     at_datetime = None
     dt_param = query.get('datetime')
     at_param = query.get('at')
@@ -258,10 +283,19 @@ def lambda_handler(event, context):
         return error_response("datetime and at parameters conflict")
     datetime_str = dt_param or at_param
     if datetime_str:
-        at_datetime = datetime.datetime.fromisoformat(datetime_str.replace(' ', '+'))
+        try:
+            # A "+" in a query string decodes to a space, so put it back
+            at_datetime = datetime.datetime.fromisoformat(datetime_str.replace(' ', '+'))
+        except ValueError:
+            return error_response("datetime (or at) must be an ISO 8601 timestamp")
     if offset is not None and at_datetime is not None:
         return error_response("offset and datetime parameters are mutually exclusive")
-    output = do_the_things(lat=float(query['lat']), lon=float(query['lon']), chagdays=chagdays, offset=offset, at_datetime=at_datetime)
+
+    try:
+        output = do_the_things(lat=lat, lon=lon, chagdays=chagdays, offset=offset, at_datetime=at_datetime)
+    except OverflowError:
+        # The requested moment (or the day after it) is outside what datetime can represent
+        return error_response("offset or datetime is out of the supported range")
     return api_response(200, output)
 
 if __name__ == "__main__":
