@@ -227,14 +227,17 @@ def do_the_things(lat, lon, chagdays=2, offset=None, at_datetime=None):
 
 DOCS_URL = "https://github.com/rosenbergj/zmanimapi#readme"
 
+SPEC_URL = "https://raw.githubusercontent.com/rosenbergj/zmanimapi/main/openapi.yaml"
+
 def api_response(status, body):
-    # body is a JSON string. The Link header (RFC 8288, rel from RFC 8631)
-    # points API clients to the human-readable documentation.
+    # body is a JSON string. The Link header (RFC 8288, rels from RFC 8631)
+    # points API clients to the human-readable documentation and to the
+    # OpenAPI description.
     return {
         'statusCode': status,
         'headers': {
             'Content-Type': 'application/json',
-            'Link': '<{}>; rel="service-doc"'.format(DOCS_URL),
+            'Link': '<{}>; rel="service-doc", <{}>; rel="service-desc"'.format(DOCS_URL, SPEC_URL),
         },
         'body': body
     }

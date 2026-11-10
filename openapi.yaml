@@ -1,0 +1,294 @@
+openapi: 3.1.0
+info:
+  title: Zmanim API
+  version: 1.0.0
+  summary: Sun times, Hebrew dates, and whether it is Shabbat or yom tov, for any location.
+  description: |
+    Given a latitude and longitude, returns today's sunrise, sunset and nightfall,
+    the Hebrew date, whether it is Shabbat or yom tov, and the omer and Hanukkah
+    day counts when they apply. All times are in the time zone predicted from the
+    coordinates (UTC if none can be determined).
+
+    The README has the full documentation, including notes on behavior near the
+    poles.
+externalDocs:
+  description: README
+  url: https://github.com/rosenbergj/zmanimapi#readme
+servers:
+  - url: https://api.zmanapi.com
+  - url: https://api.zmanimapi.com
+  - url: https://api.amishabbatornot.com
+paths:
+  /:
+    get:
+      operationId: getZmanim
+      summary: Get zmanim and Hebrew calendar information for a location
+      parameters:
+        - name: lat
+          in: query
+          required: true
+          description: Latitude in degrees. Positive is north, negative is south.
+          schema:
+            type: number
+            minimum: -90
+            maximum: 90
+          example: 38.898
+        - name: lon
+          in: query
+          required: true
+          description: Longitude in degrees. Positive is east, negative is west.
+          schema:
+            type: number
+            minimum: -180
+            maximum: 180
+          example: -77.037
+        - name: chagdays
+          in: query
+          required: true
+          description: How many days of yom tov to observe for Sukkot, Pesach and Shavuot.
+          schema:
+            type: integer
+            enum: [1, 2]
+          example: 1
+        - name: offset
+          in: query
+          required: false
+          description: >-
+            Pretend it is this many minutes after (positive) or before (negative)
+            the current time. Can't be combined with `datetime` or `at`.
+          schema:
+            type: integer
+        - name: datetime
+          in: query
+          required: false
+          description: >-
+            Pretend it is this ISO 8601 timestamp. A timestamp without a UTC offset
+            is taken to be in the location's time zone. Can't be combined with
+            `offset`.
+          schema:
+            type: string
+          example: "2026-04-05T12:00:00"
+        - name: at
+          in: query
+          required: false
+          description: >-
+            Another name for `datetime`. If both are given, they must be identical.
+          schema:
+            type: string
+      responses:
+        "200":
+          description: The results for the requested location and time.
+          headers:
+            Link:
+              $ref: "#/components/headers/Link"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Success"
+              example:
+                results:
+                  now: "2022-04-21T11:10:37-04:00"
+                  sunrise: "2022-04-21T06:22:54-04:00"
+                  sunset: "2022-04-21T19:51:22-04:00"
+                  jewish_twilight_end: "2022-04-21T20:33:00-04:00"
+                  sun_now: up
+                  hebrew_date_today: 20 Nisan, 5782
+                  hebrew_date_tonight: 21 Nisan, 5782
+                  hebrew_date_now: 20 Nisan, 5782
+                  shabbat_or_yom_tov_today: false
+                  shabbat_or_yom_tov_tonight: true
+                  shabbat_or_yom_tov_now: false
+                  omer_today: 5
+                  omer_tonight: 6
+                  omer_now: 5
+        "400":
+          description: A required parameter is missing, or a parameter is invalid.
+          headers:
+            Link:
+              $ref: "#/components/headers/Link"
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+              examples:
+                invalid:
+                  summary: An invalid parameter
+                  value:
+                    error: lat must be a number between -90 and 90
+                    documentation: https://github.com/rosenbergj/zmanimapi#readme
+                missing:
+                  summary: A missing required parameter
+                  value:
+                    message: "Missing required request parameters: [chagdays]"
+                    error: "Missing required request parameters: [chagdays]"
+                    documentation: https://github.com/rosenbergj/zmanimapi#readme
+        "404":
+          $ref: "#/components/responses/GatewayError"
+        "429":
+          $ref: "#/components/responses/GatewayError"
+        "5XX":
+          $ref: "#/components/responses/GatewayError"
+components:
+  headers:
+    Link:
+      description: >-
+        Links to the documentation (`rel="service-doc"`) and, on responses from the
+        API's own code, to this description (`rel="service-desc"`).
+      schema:
+        type: string
+      example: <https://github.com/rosenbergj/zmanimapi#readme>; rel="service-doc"
+  responses:
+    GatewayError:
+      description: >-
+        An error from API Gateway: an unknown path or method (404), too many
+        requests (429), or a failure in the API itself (5XX).
+      headers:
+        Link:
+          $ref: "#/components/headers/Link"
+      content:
+        application/json:
+          schema:
+            $ref: "#/components/schemas/Error"
+  schemas:
+    Success:
+      type: object
+      required: [results]
+      properties:
+        results:
+          $ref: "#/components/schemas/Results"
+    Results:
+      type: object
+      required:
+        - now
+        - sunrise
+        - sunset
+        - jewish_twilight_end
+        - sun_now
+        - hebrew_date_today
+        - hebrew_date_tonight
+        - hebrew_date_now
+        - shabbat_or_yom_tov_today
+        - shabbat_or_yom_tov_tonight
+        - shabbat_or_yom_tov_now
+      properties:
+        now:
+          description: The time the results are for.
+          type: string
+          format: date-time
+        sunrise:
+          description: >-
+            Today's sunrise, which may be in the past or the future; or
+            `upallday` or `downallday` if the sun doesn't rise today.
+          anyOf:
+            - type: string
+              format: date-time
+            - type: string
+              enum: [upallday, downallday]
+        sunset:
+          description: >-
+            Today's sunset, which may be in the past or the future; or `upallday`
+            or `downallday` if the sun doesn't set today.
+          anyOf:
+            - type: string
+              format: date-time
+            - type: string
+              enum: [upallday, downallday]
+        jewish_twilight_end:
+          description: >-
+            Today's nightfall, when the sun is 8.5 degrees below the horizon in the
+            evening; `none` if it never gets that dark today, or `alwaysdark` if it
+            is never lighter than that.
+          anyOf:
+            - type: string
+              format: date-time
+            - type: string
+              enum: [none, alwaysdark]
+        sun_now:
+          description: >-
+            Where the sun is now. `twilight` always means after sunset, never
+            before sunrise.
+          type: string
+          enum: [notyetup, up, twilight, down]
+        hebrew_date_today:
+          $ref: "#/components/schemas/HebrewDate"
+          description: The Hebrew date of today before sunset.
+        hebrew_date_tonight:
+          $ref: "#/components/schemas/HebrewDate"
+          description: The Hebrew date of tonight after nightfall.
+        hebrew_date_now:
+          description: The Hebrew date as of now, or `indeterminate` during twilight.
+          anyOf:
+            - $ref: "#/components/schemas/HebrewDate"
+            - type: string
+              const: indeterminate
+        shabbat_or_yom_tov_today:
+          description: Whether it is Shabbat or yom tov today before sunset.
+          type: boolean
+        shabbat_or_yom_tov_tonight:
+          description: Whether it is Shabbat or yom tov tonight after nightfall.
+          type: boolean
+        shabbat_or_yom_tov_now:
+          description: >-
+            Whether it is Shabbat or yom tov right now. True during twilight at
+            either the start or the end of Shabbat or yom tov.
+          type: boolean
+        hanukkah_today:
+          description: The day of Hanukkah today before sunset. Absent when it isn't Hanukkah.
+          type: integer
+          minimum: 1
+          maximum: 8
+        hanukkah_tonight:
+          description: The day of Hanukkah tonight after nightfall. Absent when it isn't Hanukkah.
+          type: integer
+          minimum: 1
+          maximum: 8
+        hanukkah_now:
+          description: >-
+            The day of Hanukkah right now. Absent when it isn't Hanukkah. A half
+            number such as 6.5 between sunset and nightfall in the middle of
+            Hanukkah.
+          type: number
+          minimum: 1
+          maximum: 8
+          multipleOf: 0.5
+        omer_today:
+          description: The omer count today before sunset. Absent outside the omer.
+          type: integer
+          minimum: 1
+          maximum: 49
+        omer_tonight:
+          description: The omer count tonight after nightfall. Absent outside the omer.
+          type: integer
+          minimum: 1
+          maximum: 49
+        omer_now:
+          description: >-
+            The omer count right now. Absent outside the omer. A half number such
+            as 20.5 between sunset and nightfall in the middle of the omer.
+          type: number
+          minimum: 1
+          maximum: 49
+          multipleOf: 0.5
+    HebrewDate:
+      description: >-
+        A Hebrew date as "DD Monthname, YYYY". Month names are one word; Adar is
+        "Adar", "Adar1" or "Adar2".
+      type: string
+      pattern: '^\d{1,2} [A-Za-z]+[12]?, \d+$'
+      examples:
+        - 20 Nisan, 5782
+    Error:
+      type: object
+      required: [error, documentation]
+      properties:
+        error:
+          description: What was wrong with the request.
+          type: string
+        documentation:
+          description: The URL of the API's documentation.
+          type: string
+          format: uri
+        message:
+          description: >-
+            Present only on errors from API Gateway, where it repeats `error`.
+          type: string
