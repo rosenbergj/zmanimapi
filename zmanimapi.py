@@ -239,6 +239,9 @@ def api_response(status, body):
         'body': body
     }
 
+def error_response(message, status=400):
+    return api_response(status, json.dumps({"error": message, "documentation": DOCS_URL}))
+
 def lambda_handler(event, context):
     # Syntax: https://github.com/donnieprakoso/boilerplate-aws-lambda-proxy-python3/blob/master/main.py
     query = event['queryStringParameters']
@@ -252,12 +255,12 @@ def lambda_handler(event, context):
     dt_param = query.get('datetime')
     at_param = query.get('at')
     if dt_param and at_param and dt_param != at_param:
-        return api_response(400, json.dumps({"error": "datetime and at parameters conflict"}))
+        return error_response("datetime and at parameters conflict")
     datetime_str = dt_param or at_param
     if datetime_str:
         at_datetime = datetime.datetime.fromisoformat(datetime_str.replace(' ', '+'))
     if offset is not None and at_datetime is not None:
-        return api_response(400, json.dumps({"error": "offset and datetime parameters are mutually exclusive"}))
+        return error_response("offset and datetime parameters are mutually exclusive")
     output = do_the_things(lat=float(query['lat']), lon=float(query['lon']), chagdays=chagdays, offset=offset, at_datetime=at_datetime)
     return api_response(200, output)
 
