@@ -80,8 +80,56 @@ resource "aws_api_gateway_integration" "root_get" {
   content_handling        = "CONVERT_TO_TEXT"
 }
 
+# Errors that API Gateway generates itself never reach the Lambda: missing required
+# parameters (400), unknown paths (403), throttling (429), a crashed Lambda (502).
+# These give them the same "error" and "documentation" keys and Link header that
+# the Lambda's own errors have. "message" is API Gateway's original key, kept for
+# existing clients.
+locals {
+  docs_url = "https://github.com/rosenbergj/zmanimapi#readme"
+
+  gateway_error_template = "{\"message\": $context.error.messageString, \"error\": $context.error.messageString, \"documentation\": \"${local.docs_url}\"}"
+
+  gateway_error_headers = {
+    # A static header value has to be wrapped in single quotes
+    "gatewayresponse.header.Link" = "'<${local.docs_url}>; rel=\"service-doc\"'"
+  }
+}
+
+resource "aws_api_gateway_gateway_response" "default_4xx" {
+  rest_api_id   = aws_api_gateway_rest_api.api.id
+  response_type = "DEFAULT_4XX"
+
+  response_templates  = { "application/json" = local.gateway_error_template }
+  response_parameters = local.gateway_error_headers
+}
+
+resource "aws_api_gateway_gateway_response" "default_5xx" {
+  rest_api_id   = aws_api_gateway_rest_api.api.id
+  response_type = "DEFAULT_5XX"
+
+  response_templates  = { "application/json" = local.gateway_error_template }
+  response_parameters = local.gateway_error_headers
+}
+
 resource "aws_api_gateway_deployment" "api" {
   rest_api_id = aws_api_gateway_rest_api.api.id
+
+  # API Gateway changes only go live when the stage gets a new deployment. A change
+  # to anything listed here replaces the deployment, which does that.
+  triggers = {
+    redeployment = sha1(jsonencode([
+      aws_api_gateway_request_validator.query_params,
+      aws_api_gateway_method.root_get,
+      aws_api_gateway_integration.root_get,
+      aws_api_gateway_gateway_response.default_4xx,
+      aws_api_gateway_gateway_response.default_5xx,
+    ]))
+  }
+
+  lifecycle {
+    create_before_destroy = true
+  }
 }
 
 resource "aws_api_gateway_stage" "production" {
