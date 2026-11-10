@@ -225,6 +225,20 @@ def do_the_things(lat, lon, chagdays=2, offset=None, at_datetime=None):
 
     return json.dumps(to_return)
 
+DOCS_URL = "https://github.com/rosenbergj/zmanimapi#readme"
+
+def api_response(status, body):
+    # body is a JSON string. The Link header (RFC 8288, rel from RFC 8631)
+    # points API clients to the human-readable documentation.
+    return {
+        'statusCode': status,
+        'headers': {
+            'Content-Type': 'application/json',
+            'Link': '<{}>; rel="service-doc"'.format(DOCS_URL),
+        },
+        'body': body
+    }
+
 def lambda_handler(event, context):
     # Syntax: https://github.com/donnieprakoso/boilerplate-aws-lambda-proxy-python3/blob/master/main.py
     query = event['queryStringParameters']
@@ -238,23 +252,14 @@ def lambda_handler(event, context):
     dt_param = query.get('datetime')
     at_param = query.get('at')
     if dt_param and at_param and dt_param != at_param:
-        return {
-            'statusCode': 400,
-            'body': json.dumps({"error": "datetime and at parameters conflict"})
-        }
+        return api_response(400, json.dumps({"error": "datetime and at parameters conflict"}))
     datetime_str = dt_param or at_param
     if datetime_str:
         at_datetime = datetime.datetime.fromisoformat(datetime_str.replace(' ', '+'))
     if offset is not None and at_datetime is not None:
-        return {
-            'statusCode': 400,
-            'body': json.dumps({"error": "offset and datetime parameters are mutually exclusive"})
-        }
+        return api_response(400, json.dumps({"error": "offset and datetime parameters are mutually exclusive"}))
     output = do_the_things(lat=float(query['lat']), lon=float(query['lon']), chagdays=chagdays, offset=offset, at_datetime=at_datetime)
-    return {
-        'statusCode': 200,
-        'body': output
-    }
+    return api_response(200, output)
 
 if __name__ == "__main__":
     parser = argparse.ArgumentParser()
