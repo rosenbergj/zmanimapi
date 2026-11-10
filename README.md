@@ -58,11 +58,19 @@ The checks are:
 - `offset` can't be combined with `datetime`/`at`.
 - The resulting date must be one Python's `datetime` can represent (years 1 through 9999).
 
-One exception: when `lat`, `lon` or `chagdays` is missing entirely, API Gateway rejects the request before the API's own code runs. That response is also a 400, but its body is `{"message": "Missing required request parameters: [...]"}`, with no `error` or `documentation` key.
+Some errors come from API Gateway before the API's own code runs: a missing `lat`, `lon` or `chagdays` (400), an unknown path (403), too many requests (429), or a failure in the API itself (5xx). Those have the same `error` and `documentation` keys, plus a `message` key that repeats the `error` text:
+
+```json
+{
+  "message": "Missing required request parameters: [chagdays]",
+  "error": "Missing required request parameters: [chagdays]",
+  "documentation": "https://github.com/rosenbergj/zmanimapi#readme"
+}
+```
 
 ## Finding this documentation
 
-Every response from the API's own code, success or error, has a `Link` header pointing here, using the `service-doc` relation from [RFC 8631](https://www.rfc-editor.org/rfc/rfc8631):
+Every response, success or error, has a `Link` header pointing here, using the `service-doc` relation from [RFC 8631](https://www.rfc-editor.org/rfc/rfc8631):
 
 ```
 Link: <https://github.com/rosenbergj/zmanimapi#readme>; rel="service-doc"
@@ -125,6 +133,12 @@ The command line skips the API's parameter validation, which lives in `lambda_ha
 ```
 uv run python -c 'import zmanimapi; print(zmanimapi.lambda_handler({"queryStringParameters": {"lat": "abc", "lon": "-75", "chagdays": "1"}}, None))'
 ```
+
+## Infrastructure
+
+The API Gateway setup, the Lambda function's configuration and the deploy role are in `terraform/`. Pushing to `main` deploys only the Python code and the dependency layer; a change under `terraform/` takes effect when someone runs `terraform apply` there by hand.
+
+API Gateway changes also need a new deployment of the `production` stage before they go live. `aws_api_gateway_deployment.api` has a `triggers` hash over the request validator, method, integration and gateway responses, so `terraform apply` makes that deployment whenever one of them changes. A new API Gateway resource has to be added to that list.
 
 ## Building the dependency layer
 
