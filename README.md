@@ -38,6 +38,38 @@ All times are in ISO8601 format, with a time zone included that has been predict
 | omer_tonight | the omer count for tonight after nightfall | integer 1-49 or missing | missing if not during the omer |
 | omer_now | the omer count for right now | number 1-49 or missing | missing if not during the omer; a "half" number such as 20.5 if between sunset and nightfall in the middle of the omer |
 
+## Errors
+
+A request with a missing or invalid parameter gets HTTP 400 and a JSON body with two keys: `error`, a description of the problem, and `documentation`, the URL of this README.
+
+```json
+{
+  "error": "lat must be a number between -90 and 90",
+  "documentation": "https://github.com/rosenbergj/zmanimapi#readme"
+}
+```
+
+The checks are:
+
+- `lat` must be a number from -90 to 90, and `lon` a number from -180 to 180.
+- `chagdays` must be exactly `1` or `2`.
+- `offset` must be an integer.
+- `datetime` (or `at`) must be an ISO8601 timestamp. If both are given, they must be identical.
+- `offset` can't be combined with `datetime`/`at`.
+- The resulting date must be one Python's `datetime` can represent (years 1 through 9999).
+
+One exception: when `lat`, `lon` or `chagdays` is missing entirely, API Gateway rejects the request before the API's own code runs. That response is also a 400, but its body is `{"message": "Missing required request parameters: [...]"}`, with no `error` or `documentation` key.
+
+## Finding this documentation
+
+Every response from the API's own code, success or error, has a `Link` header pointing here, using the `service-doc` relation from [RFC 8631](https://www.rfc-editor.org/rfc/rfc8631):
+
+```
+Link: <https://github.com/rosenbergj/zmanimapi#readme>; rel="service-doc"
+```
+
+Responses are sent with `Content-Type: application/json`.
+
 ## Example
 
 Request: `https://api.zmanapi.com/?lat=38.898&lon=-77.037&chagdays=1`
@@ -87,6 +119,12 @@ Tested in python 3.13.
 ## Development
 
 Dependencies are managed with [uv](https://docs.astral.sh/uv/). `pyproject.toml` pins Python to 3.13 to match the Lambda runtime, and `uv.lock` records exact versions. Run locally with `uv run zmanimapi.py ...`; change dependencies with `uv add` / `uv remove` / `uv lock --upgrade-package <name>`.
+
+The command line skips the API's parameter validation, which lives in `lambda_handler`. To test that, call the handler with a fake API Gateway event:
+
+```
+uv run python -c 'import zmanimapi; print(zmanimapi.lambda_handler({"queryStringParameters": {"lat": "abc", "lon": "-75", "chagdays": "1"}}, None))'
+```
 
 ## Building the dependency layer
 
