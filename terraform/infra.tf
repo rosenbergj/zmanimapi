@@ -90,6 +90,8 @@ locals {
 
   gateway_error_template = "{\"message\": $context.error.messageString, \"error\": $context.error.messageString, \"documentation\": \"${local.docs_url}\"}"
 
+  not_found_message = "Not found. The only endpoint is GET / with query parameters."
+
   gateway_error_headers = {
     # A static header value has to be wrapped in single quotes
     "gatewayresponse.header.Link" = "'<${local.docs_url}>; rel=\"service-doc\"'"
@@ -112,6 +114,23 @@ resource "aws_api_gateway_gateway_response" "default_5xx" {
   response_parameters = local.gateway_error_headers
 }
 
+# API Gateway reports an unknown path or method as 403 "Missing Authentication
+# Token", which is misleading for an API with no authentication. Make it a 404.
+resource "aws_api_gateway_gateway_response" "not_found" {
+  rest_api_id   = aws_api_gateway_rest_api.api.id
+  response_type = "MISSING_AUTHENTICATION_TOKEN"
+  status_code   = "404"
+
+  response_templates = {
+    "application/json" = jsonencode({
+      message       = local.not_found_message
+      error         = local.not_found_message
+      documentation = local.docs_url
+    })
+  }
+  response_parameters = local.gateway_error_headers
+}
+
 resource "aws_api_gateway_deployment" "api" {
   rest_api_id = aws_api_gateway_rest_api.api.id
 
@@ -124,6 +143,7 @@ resource "aws_api_gateway_deployment" "api" {
       aws_api_gateway_integration.root_get,
       aws_api_gateway_gateway_response.default_4xx,
       aws_api_gateway_gateway_response.default_5xx,
+      aws_api_gateway_gateway_response.not_found,
     ]))
   }
 

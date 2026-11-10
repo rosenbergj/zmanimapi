@@ -58,7 +58,7 @@ The checks are:
 - `offset` can't be combined with `datetime`/`at`.
 - The resulting date must be one Python's `datetime` can represent (years 1 through 9999).
 
-Some errors come from API Gateway before the API's own code runs: a missing `lat`, `lon` or `chagdays` (400), an unknown path (403), too many requests (429), or a failure in the API itself (5xx). Those have the same `error` and `documentation` keys, plus a `message` key that repeats the `error` text:
+Some errors come from API Gateway before the API's own code runs: a missing `lat`, `lon` or `chagdays` (400), an unknown path or method (404), too many requests (429), or a failure in the API itself (5xx). Those have the same `error` and `documentation` keys, plus a `message` key that repeats the `error` text:
 
 ```json
 {
