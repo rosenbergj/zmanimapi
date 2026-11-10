@@ -132,11 +132,13 @@ components:
   headers:
     Link:
       description: >-
-        Links to the documentation (`rel="service-doc"`) and, on responses from the
-        API's own code, to this description (`rel="service-desc"`).
+        Links to the documentation (`rel="service-doc"`) and to this description
+        (`rel="service-desc"`).
       schema:
         type: string
-      example: <https://github.com/rosenbergj/zmanimapi#readme>; rel="service-doc"
+      example: >-
+        <https://github.com/rosenbergj/zmanimapi#readme>; rel="service-doc",
+        <https://raw.githubusercontent.com/rosenbergj/zmanimapi/main/openapi.yaml>; rel="service-desc"
   responses:
     GatewayError:
       description: >-

@@ -87,6 +87,7 @@ resource "aws_api_gateway_integration" "root_get" {
 # existing clients.
 locals {
   docs_url = "https://github.com/rosenbergj/zmanimapi#readme"
+  spec_url = "https://raw.githubusercontent.com/rosenbergj/zmanimapi/main/openapi.yaml"
 
   gateway_error_template = "{\"message\": $context.error.messageString, \"error\": $context.error.messageString, \"documentation\": \"${local.docs_url}\"}"
 
@@ -94,7 +95,7 @@ locals {
 
   gateway_error_headers = {
     # A static header value has to be wrapped in single quotes
-    "gatewayresponse.header.Link" = "'<${local.docs_url}>; rel=\"service-doc\"'"
+    "gatewayresponse.header.Link" = "'<${local.docs_url}>; rel=\"service-doc\", <${local.spec_url}>; rel=\"service-desc\"'"
   }
 }
 

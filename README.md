@@ -72,13 +72,13 @@ Some errors come from API Gateway before the API's own code runs: a missing `lat
 
 A machine-readable description of the API is in [`openapi.yaml`](openapi.yaml), in [OpenAPI 3.1](https://spec.openapis.org/oas/v3.1.0) format. It covers the parameters, the response and the errors described here.
 
-Every response, success or error, has a `Link` header pointing to this README, using the `service-doc` relation from [RFC 8631](https://www.rfc-editor.org/rfc/rfc8631). Responses from the API's own code also point to the OpenAPI file with `service-desc`:
+Every response, success or error, has a `Link` header pointing to this README and to the OpenAPI file, using the `service-doc` and `service-desc` relations from [RFC 8631](https://www.rfc-editor.org/rfc/rfc8631):
 
 ```
 Link: <https://github.com/rosenbergj/zmanimapi#readme>; rel="service-doc", <https://raw.githubusercontent.com/rosenbergj/zmanimapi/main/openapi.yaml>; rel="service-desc"
 ```
 
-Errors from API Gateway have only the `service-doc` link.
+The two URLs are set in both `zmanimapi.py` and `terraform/infra.tf`.
 
 Responses are sent with `Content-Type: application/json`.
 
