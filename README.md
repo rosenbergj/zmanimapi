@@ -146,6 +146,8 @@ The API Gateway setup, the Lambda function's configuration and the deploy role a
 
 API Gateway changes also need a new deployment of the `production` stage before they go live. `aws_api_gateway_deployment.api` has a `triggers` hash over the request validator, method, integration and gateway responses, so `terraform apply` makes that deployment whenever one of them changes. A new API Gateway resource has to be added to that list.
 
+API Gateway writes an access log line for every request, including ones it rejects before the Lambda runs, to the `/aws/apigateway/zmanim-api-access` log group (kept 365 days). Each line has the source IP, user agent, domain, path, status and error type. Stage settings like this apply without a new deployment. The Lambda logs nothing itself, so these access logs are the only record of who calls the API.
+
 ## Building the dependency layer
 
 Third-party packages come from the `Zmanim-API-dependencies` Lambda layer, not the function zip. The deploy workflow rebuilds and publishes the layer automatically on any push to `main` that changes `uv.lock`, `pyproject.toml`, or `build-layer.sh`, then points the function at the new version before deploying the code. Running the workflow manually (Actions → deploy-py-lambda → Run workflow) always rebuilds and publishes the layer. The change check only compares against the previous push, so if a layer run fails, the next push won't retry it: use "Re-run failed jobs" for a transient failure, or push the fix and then Run workflow if the workflow itself was broken. Terraform ignores the function's `layers` after creation (the version in `terraform/infra.tf` is only the initial one), so `terraform apply` won't roll it back.

@@ -157,6 +157,59 @@ resource "aws_api_gateway_stage" "production" {
   rest_api_id   = aws_api_gateway_rest_api.api.id
   deployment_id = aws_api_gateway_deployment.api.id
   stage_name    = "production"
+
+  # One JSON line per request, including ones API Gateway rejects before the Lambda
+  # (404s, missing parameters, throttling). Stage settings apply without a new
+  # deployment. Values are all quoted because a missing one is logged as "-".
+  access_log_settings {
+    destination_arn = aws_cloudwatch_log_group.api_access.arn
+    format = jsonencode({
+      requestId    = "$context.requestId"
+      time         = "$context.requestTime"
+      ip           = "$context.identity.sourceIp"
+      userAgent    = "$context.identity.userAgent"
+      domain       = "$context.domainName"
+      method       = "$context.httpMethod"
+      path         = "$context.path"
+      status       = "$context.status"
+      errorType    = "$context.error.responseType"
+      latencyMs    = "$context.responseLatency"
+      responseSize = "$context.responseLength"
+    })
+  }
+
+  depends_on = [aws_api_gateway_account.this]
+}
+
+# Access logs. At this API's volume (about 1 MB a month) this stays well inside
+# CloudWatch Logs' always-free 5 GB; the retention period keeps storage from growing.
+resource "aws_cloudwatch_log_group" "api_access" {
+  name              = "/aws/apigateway/zmanim-api-access"
+  retention_in_days = 365
+}
+
+# API Gateway can only write logs through an account-wide (per-region) role.
+resource "aws_iam_role" "apigw_cloudwatch" {
+  name = "APIGatewayCloudWatchLogs"
+
+  assume_role_policy = jsonencode({
+    Version = "2012-10-17"
+    Statement = [{
+      Effect    = "Allow"
+      Principal = { Service = "apigateway.amazonaws.com" }
+      Action    = "sts:AssumeRole"
+    }]
+  })
+}
+
+resource "aws_iam_role_policy_attachment" "apigw_cloudwatch" {
+  role       = aws_iam_role.apigw_cloudwatch.name
+  policy_arn = "arn:aws:iam::aws:policy/service-role/AmazonAPIGatewayPushToCloudWatchLogs"
+}
+
+resource "aws_api_gateway_account" "this" {
+  cloudwatch_role_arn = aws_iam_role.apigw_cloudwatch.arn
+  depends_on          = [aws_iam_role_policy_attachment.apigw_cloudwatch]
 }
 
 resource "aws_api_gateway_method_settings" "all" {
